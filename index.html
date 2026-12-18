@@ -170,7 +170,8 @@ body::before {
 .strip { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--n) * 100%); display: flex; flex-direction: column; will-change: transform; }
 .item { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; background: var(--card); color: #fff; }
 .tcard > .item { position: absolute; inset: 0; }
-.item .w { font-size: clamp(2.2rem, 10.5vh, 6rem); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; }
+.item .w { font-size: clamp(2.2rem, 10.5vh, 6rem); font-weight: 700; letter-spacing: 0.04em; line-height: 1; }
+.caps .item .w { text-transform: uppercase; }
 .item .w.trick { -webkit-text-stroke: 0.13em var(--stroke); paint-order: stroke fill; }
 .item .q { font-size: clamp(3rem, 14vh, 8rem); font-weight: 700; color: rgba(255, 255, 255, 0.5); }
 .tbar { width: min(100%, 620px); height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
@@ -322,7 +323,7 @@ body::before {
           <button type="button" data-val="word">Word</button>
           <button type="button" data-val="tricky">Tricky word</button>
         </div>
-        <label class="switch"><input type="checkbox" id="optLabels"><span class="track"></span><span>Colour names on buttons</span></label>
+        <label class="switch"><input type="checkbox" id="optCaps"><span class="track"></span><span>Capital letters for colour names</span></label>
         <label class="switch"><input type="checkbox" id="optShuffle"><span class="track"></span><span>Shuffle buttons every round</span></label>
       </section>
 
@@ -409,13 +410,14 @@ body::before {
     const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   };
+  const cn = n => S.caps ? n.toUpperCase() : n;
   const fmtTime = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 
   /* ---------- settings ---------- */
   const KEY = 'hue-hunt-settings-v1';
   const DEFAULTS = {
     teams: 2, names: ['Team A', 'Team B', 'Team C'], mode: 'timed', timed: 120, rounds: 20, target: 10, per: 8,
-    wrong: 'lock', display: 'both', labels: false, shuffle: false, musicVol: 60, sfxVol: 80, musicOn: true, sfxOn: true
+    wrong: 'lock', display: 'both', caps: true, labels: false, shuffle: false, musicVol: 60, sfxVol: 80, musicOn: true, sfxOn: true
   };
   let S = Object.assign({}, DEFAULTS, { names: DEFAULTS.names.slice() });
   try {
@@ -434,7 +436,7 @@ body::before {
     S.per = clamp(Math.round(num(S.per, 8)), 2, 30);
     if (!['lock', 'minus', 'pause'].includes(S.wrong)) S.wrong = 'lock';
     if (!['colour', 'both', 'word', 'tricky'].includes(S.display)) S.display = 'both';
-    S.labels = !!S.labels; S.shuffle = !!S.shuffle; S.musicOn = S.musicOn !== false; S.sfxOn = S.sfxOn !== false;
+    S.caps = S.caps !== false; S.labels = !!S.labels; S.shuffle = !!S.shuffle; S.musicOn = S.musicOn !== false; S.sfxOn = S.sfxOn !== false;
     S.musicVol = clamp(num(S.musicVol, 60), 0, 100);
     S.sfxVol = clamp(num(S.sfxVol, 80), 0, 100);
   }
@@ -599,7 +601,8 @@ body::before {
       pr.appendChild(b);
     });
     $('perVal').textContent = S.per + ' s';
-    $('optLabels').checked = S.labels; $('optShuffle').checked = S.shuffle;
+    document.documentElement.classList.toggle('caps', S.caps); $('optCaps').checked = S.caps;
+    $('optShuffle').checked = S.shuffle;
     $('volMusic').value = S.musicVol; $('volMusicOut').textContent = S.musicVol + '%';
     $('volSfx').value = S.sfxVol; $('volSfxOut').textContent = S.sfxVol + '%';
     const nm = S.names.slice(0, S.teams).map((n, i) => n.trim() || 'Team ' + 'ABC'[i]).join(' vs ');
@@ -629,7 +632,7 @@ body::before {
   holdRepeat($('amountPlus'), () => nudgeAmount(1));
   holdRepeat($('perMinus'), () => { S.per = clamp(S.per - 1, 2, 30); save(); refreshSetup(); });
   holdRepeat($('perPlus'), () => { S.per = clamp(S.per + 1, 2, 30); save(); refreshSetup(); });
-  $('optLabels').addEventListener('change', e => { S.labels = e.target.checked; save(); });
+  $('optCaps').addEventListener('change', e => { S.caps = e.target.checked; save(); refreshSetup(); });
   $('optShuffle').addEventListener('change', e => { S.shuffle = e.target.checked; save(); });
   $('volMusic').addEventListener('input', e => { S.musicVol = +e.target.value; $('volMusicOut').textContent = S.musicVol + '%'; Snd.applyVol(); save(); });
   $('volSfx').addEventListener('input', e => { S.sfxVol = +e.target.value; $('volSfxOut').textContent = S.sfxVol + '%'; Snd.applyVol(); save(); });
@@ -702,7 +705,6 @@ body::before {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'cbtn';
         b.style.setProperty('--c', c.hex); b.style.setProperty('--t', c.ink); b.dataset.c = ci;
         b.setAttribute('aria-label', tm.name + ': ' + c.name);
-        if (S.labels) { const s = document.createElement('span'); s.textContent = c.name; b.appendChild(s); }
         pad.appendChild(b);
       });
       pad.addEventListener('pointerdown', e => { const b = e.target.closest('.cbtn'); if (!b) return; e.preventDefault(); onTap(ti, +b.dataset.c, b); });
@@ -818,7 +820,7 @@ body::before {
     setPhase('result'); G.resT = 1.7;
     zoneOf(ti).classList.add('win'); zoneOf(ti).style.setProperty('--w', c.hex === '#15151c' ? '#ffffff' : c.hex);
     pop(ti, '+1', '#fff'); refreshScores(ti);
-    msg(tm.name + ' got it! It was ' + c.name + '.');
+    msg(tm.name + ' got it! It was ' + cn(c.name) + '.');
     markAnswer(); Snd.correct(ti);
     const r = zoneOf(ti).getBoundingClientRect();
     confetti(r.left + r.width / 2, r.top + r.height * 0.4, [c.hex, '#ffffff', '#ffd21f'], 46, 760);
@@ -827,7 +829,7 @@ body::before {
   function endNoWinner(kind) {
     const c = COLORS[G.target];
     setPhase('result'); G.resT = 1.9;
-    msg((kind === 'time' ? "Time's up! " : 'Nobody got it. ') + 'It was ' + c.name + '.');
+    msg((kind === 'time' ? "Time's up! " : 'Nobody got it. ') + 'It was ' + cn(c.name) + '.');
     markAnswer(); Snd.timeout();
   }
   function markAnswer() {
